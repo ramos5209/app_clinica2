@@ -13,8 +13,8 @@ import {
   Button,
   Image
 } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 
-import buscarDados from '../../../App';
 
 // Ícones (você precisará ter esses arquivos PNG ou usar uma biblioteca de ícones)
 // Assumindo que você tem um ícone de lupa e um triângulo/seta
@@ -115,12 +115,22 @@ const MedicoCard = ({ medico, navigation }) => {
 // =========================================================================
 // TELA PRINCIPAL
 // =========================================================================
-const Op1Screen = ({ navigation, medicos }) => {
+const Op1Screen = ({ navigation, medicos, onLoadMore, loading }) => {
   const [searchText, setSearchText] = useState('');
 
   // Use useMemo para recalcular as seções apenas quando 'medicos' ou 'searchText' mudar
   const sections = useMemo(() => groupAndFilterMedicos(medicos, searchText), [medicos, searchText]);
 
+  // Renderiza o spinner no rodapé da lista
+  const renderFooter = () => {
+    if (!loading) return null;
+    return (
+      <View style={{ padding: 10 }}>
+        <ActivityIndicator size="small" color="#007AFF" />
+      </View>
+    );
+  };
+  
   return (
     <View style={styles.container}>
       
@@ -139,14 +149,18 @@ const Op1Screen = ({ navigation, medicos }) => {
       <View style={styles.listWrapper}>
         <SectionList
           sections={sections}
-          keyExtractor={(item) => item.id.toString()}
+          keyExtractor={(item, index) => item.id.toString() + index} // Adicione index para garantir chave única
           renderItem={({ item }) => <MedicoCard medico={item} navigation={navigation} />}
           renderSectionHeader={({ section: { title } }) => (
             <Text style={styles.sectionHeader}>{title}</Text>
           )}
-          // Estilo para o SectionList
           contentContainerStyle={styles.sectionListContent}
-          stickySectionHeadersEnabled={true} // Mantém as letras fixas no topo
+          stickySectionHeadersEnabled={true}
+          
+          // CONFIGURAÇÃO DA PAGINAÇÃO
+          onEndReached={onLoadMore} // Chama a função do App.js
+          onEndReachedThreshold={0.1} // Quando faltar 10% para o fim
+          ListFooterComponent={renderFooter} // Mostra loading lá embaixo
         />
       </View>
 

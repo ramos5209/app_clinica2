@@ -20,57 +20,63 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [pacientes, setPacientes] = useState([]);
   const [consultas, setConsultas] = useState([]);
-  // Estado para controlar a página atual
-  const [pagina, setPagina] = useState(1); 
-  // Estado para saber se acabaram os dados na API
+  
+  // O Spring Boot começa a contar páginas do 0, mas vamos manter 0 no estado inicial
+  const [pagina, setPagina] = useState(0); 
   const [temMais, setTemMais] = useState(true);
 
-
-
   const buscarDados = async () => {
-    // Evita chamadas duplicadas se já estiver carregando ou se não houver mais dados
+    // Se estiver carregando ou se o backend disse que é a última página (temMais = false), para.
     if (loading || !temMais) return;
 
     setLoading(true);
 
     try {
-      // Simulando paginação com parâmetros _page e _limit
+      // CORREÇÃO 1: Use 'http' se não tiver certificado SSL configurado.
+      // CORREÇÃO 2: Use parâmetros 'page' e 'size' do Spring Boot.
       const response = await fetch(
-        `https://10.110.12.19:8080/medicos?_page=${pagina}&_limit=5`
+        `http://10.110.12.19:8080/medicos?page=${pagina}&size=10`
       );
-      const novosDados = await response.json();
+      
+      const data = await response.json();
 
-      if (novosDados.length > 0) {
-        // 2. O SEGREDO ESTÁ AQUI:
-        // Usamos uma função dentro do setRegistros para pegar o estado anterior (prev)
-        // e somar com os novos dados (...prev, ...novosDados)
-    
+      // CORREÇÃO 3: O array real está dentro de 'data.content'
+      const novosDados = data.content; 
+
+      if (novosDados && novosDados.length > 0) {
         setMedicos(prevMedicos => [...prevMedicos, ...novosDados]);
         
-        // Prepara a próxima página para a próxima chamada
+        // Prepara a próxima página
         setPagina(prevPagina => prevPagina + 1);
+        
+        // CORREÇÃO 4: O Spring Boot manda um booleano 'last' indicando se é a última página
+        if (data.last === true) {
+            setTemMais(false);
+        }
       } else {
-        // Se a API retornou vazio, não tem mais nada para carregar
         setTemMais(false);
       }
 
     } catch (error) {
-      console.error("Erro:", error);
+      console.error("Erro na busca:", error);
     } finally {
       setLoading(false);
     }
   };
 
-useEffect(() => {
+  useEffect(() => {
     buscarDados();
   }, []);
 
-  // Função que passa os dados de 'medicos' para a tela 'Op1'
+  // Passamos a função buscarDados e o estado de loading para a tela
   const MedicoList = (props) => (
-  
-    <Medico {...props} medicos={medicos} />
+    <Medico 
+      {...props} 
+      medicos={medicos} 
+      onLoadMore={buscarDados} // Passando a função para o filho
+      loading={loading}        // Passando o loading para exibir spinner
+    />
   );
-  
   
   return (
     <NavigationContainer>
